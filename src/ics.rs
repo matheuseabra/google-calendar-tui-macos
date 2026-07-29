@@ -206,10 +206,10 @@ fn convert_event(
             end,
             all_day: instance.all_day,
             calendar_name,
-            account: source_label,
+            source: source_label,
             location,
             calendar_id: source_label,
-            ical_uid: uid,
+            event_id: uid,
             status: status.as_deref().or(Some("confirmed")),
         }));
     }

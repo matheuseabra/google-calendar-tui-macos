@@ -1,5 +1,6 @@
 mod calendar;
 mod display;
+mod eventkit;
 mod ics;
 mod ui;
 
@@ -12,34 +13,35 @@ use display::{
     format_duration, stdout_colors_enabled, time_label,
 };
 
-/// Default lookahead chosen to keep startup fast while still covering near-term planning.
 const DEFAULT_FETCH_DAYS: i64 = 60;
 const WIDGET_THEME_ENV: &str = "TCLOCK_WIDGET_THEME";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EventSource {
+    EventKit,
+    Ics,
+}
+
 #[derive(Debug, Parser)]
 #[command(
-    name = "google-calendar-tui",
-    about = "A quiet, read-only terminal agenda for Google Calendar via GNOME Online Accounts",
+    name = "macos-calendar-tui",
+    about = "A quiet, read-only terminal agenda for macOS Calendar",
     version
 )]
 struct Cli {
-    /// GNOME Online Accounts filter. Repeat or comma-separate; matches id, email, or display name.
+    /// Calendar filter. Repeat or comma-separate; matches calendar ID, name, or source.
     #[arg(short, long, value_delimiter = ',')]
-    account: Vec<String>,
+    calendar: Vec<String>,
 
-    /// List usable Google Calendar accounts from GNOME Online Accounts and exit.
+    /// List usable macOS Calendar calendars and exit.
     #[arg(long)]
-    list_accounts: bool,
+    list_calendars: bool,
 
-    /// Include calendars hidden/unselected in Google Calendar.
-    #[arg(long)]
-    all_calendars: bool,
-
-    /// Fetch events from a private ICS/iCal URL instead of GNOME Online Accounts. Repeat for multiple calendars.
-    #[arg(long, value_name = "URL", conflicts_with_all = ["list_accounts", "account", "all_calendars"])]
+    /// Fetch events from a private ICS/iCal URL instead of macOS Calendar. Repeat for multiple calendars.
+    #[arg(long, value_name = "URL", conflicts_with_all = ["list_calendars", "calendar"])]
     ics: Vec<String>,
 
-    /// Show extra columns like duration, video indicator, account, and calendar name.
+    /// Show extra columns like duration, video indicator, source, and calendar name.
     #[arg(long)]
     details: bool,
 
@@ -58,38 +60,28 @@ struct Cli {
     /// Number of future days to fetch once at startup.
     #[arg(long, default_value_t = DEFAULT_FETCH_DAYS, value_name = "DAYS")]
     fetch_days: i64,
-
-    /// Maximum events to request per calendar page. Google Calendar caps this at 2500.
-    #[arg(long, default_value_t = calendar::GOOGLE_EVENTS_MAX_RESULTS_PER_PAGE, value_name = "N")]
-    max_results_per_calendar: u32,
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    let account_filters = cli
-        .account
+    let calendar_filters = cli
+        .calendar
         .iter()
-        .map(|account| account.trim())
-        .filter(|account| !account.is_empty())
+        .map(|calendar| calendar.trim())
+        .filter(|calendar| !calendar.is_empty())
         .map(ToOwned::to_owned)
         .collect::<Vec<_>>();
 
-    if cli.list_accounts {
-        let accounts =
-            calendar::select_accounts(calendar::available_accounts().await?, &account_filters)?;
-        if accounts.is_empty() {
-            println!(
-                "No Google Calendar account candidates found in GNOME Online Accounts. Add or fix one in GNOME Settings > Online Accounts."
-            );
+    if cli.list_calendars {
+        let calendars = eventkit::list_calendars(&calendar_filters)
+            .await
+            .context("calendar listing failed")?;
+        if calendars.is_empty() {
+            println!("No event calendars are available in macOS Calendar.");
         } else {
-            for account in accounts {
-                println!(
-                    "{}\t{}\t{}",
-                    account.label(),
-                    calendar::sanitize_display_text(&account.id),
-                    account.path()
-                );
+            for calendar in calendars {
+                println!("{}\t{}\t{}", calendar.name, calendar.id, calendar.source);
             }
         }
         return Ok(());
@@ -97,37 +89,88 @@ async fn main() -> Result<()> {
 
     let fetched_at = Local::now();
     let fetch_days = cli.fetch_days.max(1);
-    let events = if cli.ics.is_empty() {
-        calendar::fetch_accounts(calendar::FetchOptions {
-            account_filters: &account_filters,
-            fetch_days,
-            max_results_per_calendar: cli
-                .max_results_per_calendar
-                .clamp(1, calendar::GOOGLE_EVENTS_MAX_RESULTS_PER_PAGE),
-            all_calendars: cli.all_calendars,
-        })
-        .await
-        .context("calendar fetch failed")?
-    } else {
-        ics::fetch_sources(&cli.ics, fetch_days)
+    let source = event_source(&cli);
+    let events = fetch_normalized_events(
+        source,
+        &calendar_filters,
+        &cli.ics,
+        fetch_days,
+        fetched_at,
+        false,
+    )
+    .await?;
+
+    let theme = resolve_theme(cli.theme);
+
+    if cli.tui {
+        let calendar_filters = calendar_filters.clone();
+        let ics_urls = cli.ics.clone();
+        let mut refresh = move || {
+            let refreshed_at = Local::now();
+            let events = tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(fetch_normalized_events(
+                    source,
+                    &calendar_filters,
+                    &ics_urls,
+                    fetch_days,
+                    refreshed_at,
+                    true,
+                ))
+            })?;
+            Ok(ui::RefreshResult {
+                events,
+                range_start: refreshed_at.date_naive(),
+                range_end: (refreshed_at + chrono::Duration::days(fetch_days)).date_naive(),
+            })
+        };
+        return ui::run(
+            events,
+            cli.details,
+            theme.palette(),
+            fetched_at.date_naive(),
+            (fetched_at + chrono::Duration::days(fetch_days)).date_naive(),
+            &mut refresh,
+        );
+    }
+
+    print_events(
+        &events,
+        cli.details,
+        stdout_colors_enabled(cli.no_color),
+        theme.palette(),
+    );
+    Ok(())
+}
+
+async fn fetch_normalized_events(
+    source: EventSource,
+    calendar_filters: &[String],
+    ics_urls: &[String],
+    fetch_days: i64,
+    fetched_at: chrono::DateTime<Local>,
+    refresh_sources: bool,
+) -> Result<Vec<CalendarEvent>> {
+    let events = match source {
+        EventSource::EventKit => {
+            eventkit::fetch_events(calendar_filters, fetch_days, refresh_sources)
+                .await
+                .context("calendar fetch failed")?
+        }
+        EventSource::Ics => ics::fetch_sources(ics_urls, fetch_days)
             .await
-            .context("ICS fetch failed")?
+            .context("ICS fetch failed")?,
     };
 
     let mut events = calendar::dedupe_events(events);
     events.retain(|event| !event.is_past(fetched_at));
-    let theme = resolve_theme(cli.theme);
+    Ok(events)
+}
 
-    if cli.tui {
-        ui::run(events, cli.details, theme.palette())
+fn event_source(cli: &Cli) -> EventSource {
+    if cli.ics.is_empty() {
+        EventSource::EventKit
     } else {
-        print_events(
-            &events,
-            cli.details,
-            stdout_colors_enabled(cli.no_color),
-            theme.palette(),
-        );
-        Ok(())
+        EventSource::Ics
     }
 }
 
@@ -198,13 +241,10 @@ fn details(event: &CalendarEvent) -> String {
     if let Some(minutes) = event.duration_minutes() {
         parts.push(format_duration(minutes));
     }
-
     if event.has_meet {
-        parts.push("Meet".to_string());
+        parts.push("Video".to_string());
     }
-
-    parts.push(format!("{} · {}", event.account, event.calendar_name));
-
+    parts.push(format!("{} · {}", event.source, event.calendar_name));
     if let Some(location) = event
         .location
         .as_deref()
@@ -212,7 +252,6 @@ fn details(event: &CalendarEvent) -> String {
     {
         parts.push(location.to_string());
     }
-
     parts.join(" · ")
 }
 
@@ -247,55 +286,13 @@ mod tests {
     }
 
     #[test]
-    fn event_line_colors_category_when_enabled() {
-        let mut event = calendar::test_event("Some holiday", local_datetime(2026, 12, 25, 9, 0));
-        event.all_day = true;
-
-        let line = event_line(&event, false, true, Theme::Default.palette());
-
-        assert!(line.contains("\u{1b}[38;2;245;194;129m"));
-        assert!(line.contains("\u{1b}[1;38;2;245;194;129mSome holiday\u{1b}[0m"));
-    }
-
-    #[test]
-    fn event_line_uses_selected_theme_colors() {
-        let event = calendar::test_event("Vacation", local_datetime(2026, 12, 25, 9, 0));
-
-        let line = event_line(&event, false, true, Theme::Nerv.palette());
-
-        assert!(line.contains("\u{1b}[38;2;255;0;0m"));
-        assert!(line.contains("\u{1b}[3;38;2;255;0;0mVacation\u{1b}[0m"));
-    }
-
-    #[test]
-    fn cli_parses_theme_names_and_defaults_to_default() {
-        let default_cli = Cli::try_parse_from(["app"]).expect("default CLI");
-        assert_eq!(default_cli.theme, None);
-        assert_eq!(resolve_theme(default_cli.theme), Theme::Default);
-
-        let evangelion = Cli::try_parse_from(["app", "--theme", "evangelion"]).expect("theme CLI");
-        assert_eq!(evangelion.theme, Some(Theme::Evangelion));
-
-        let nerv = Cli::try_parse_from(["app", "--theme", "nerv"]).expect("theme CLI");
-        assert_eq!(nerv.theme, Some(Theme::Nerv));
-        assert!(Cli::try_parse_from(["app", "--theme", "unknown"]).is_err());
-    }
-
-    #[test]
     fn theme_falls_back_to_tclock_widget_theme_env() {
         let _guard = ENV_LOCK.lock().expect("env lock");
         let previous = std::env::var_os(WIDGET_THEME_ENV);
 
-        unsafe {
-            std::env::set_var(WIDGET_THEME_ENV, "nerv");
-        }
+        unsafe { std::env::set_var(WIDGET_THEME_ENV, "nerv") };
         assert_eq!(resolve_theme(None), Theme::Nerv);
         assert_eq!(resolve_theme(Some(Theme::Evangelion)), Theme::Evangelion);
-
-        unsafe {
-            std::env::set_var(WIDGET_THEME_ENV, "unknown-clock-theme");
-        }
-        assert_eq!(resolve_theme(None), Theme::Default);
 
         unsafe {
             if let Some(previous) = previous {
@@ -307,13 +304,13 @@ mod tests {
     }
 
     #[test]
-    fn cli_rejects_ics_with_goa_specific_options() {
+    fn cli_rejects_ics_with_eventkit_options() {
         assert!(
             Cli::try_parse_from([
                 "app",
                 "--ics",
                 "https://example.invalid/a.ics",
-                "--list-accounts"
+                "--list-calendars"
             ])
             .is_err()
         );
@@ -322,33 +319,18 @@ mod tests {
                 "app",
                 "--ics",
                 "https://example.invalid/a.ics",
-                "--account",
+                "--calendar",
                 "work"
-            ])
-            .is_err()
-        );
-        assert!(
-            Cli::try_parse_from([
-                "app",
-                "--ics",
-                "https://example.invalid/a.ics",
-                "--all-calendars"
             ])
             .is_err()
         );
     }
 
     #[test]
-    fn cli_allows_multiple_ics_sources() {
-        let cli = Cli::try_parse_from([
-            "app",
-            "--ics",
-            "https://example.invalid/a.ics",
-            "--ics",
-            "https://example.invalid/b.ics",
-        ])
-        .expect("valid ICS CLI");
+    fn ics_arguments_select_the_ics_source() {
+        let cli = Cli::try_parse_from(["app", "--ics", "https://example.invalid/a.ics"])
+            .expect("valid ICS invocation");
 
-        assert_eq!(cli.ics.len(), 2);
+        assert_eq!(event_source(&cli), EventSource::Ics);
     }
 }

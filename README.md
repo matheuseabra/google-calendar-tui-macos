@@ -1,66 +1,98 @@
-# google-calendar-tui
+# macos-calendar-tui
 
-A quiet, read-only terminal agenda for Google Calendar using **GNOME Online Accounts**.
+A quiet, read-only terminal agenda for the calendars already configured in
+macOS Calendar.
 
-It fetches upcoming appointments once, prints them to stdout, and exits. It does not poll in the background. An optional interactive TUI can render only what fits in the terminal and reveal more with `m`.
+It queries EventKit once, renders upcoming appointments, and exits. There is no
+OAuth client setup, token cache, background daemon, or calendar write access.
+Use the default stdout output for scripts and widgets, or `--tui` for an
+interactive terminal view that fits the available screen space.
 
-![google-calendar-tui showing a colored agenda in stdout mode](assets/screenshot.png)
+## What It Supports
 
-## Features
+- Event calendars synced by macOS: iCloud, Google, Exchange, CalDAV,
+  subscribed, and local calendars.
+- One-shot agenda output grouped by local date.
+- Calendar filtering by stable identifier, title, or source.
+- Optional private iCalendar/ICS feeds without macOS Calendar access.
+- ANSI-colored stdout and three built-in themes: `default`, `evangelion`, and
+  `nerv`.
+- A responsive Ratatui interface with keyboard pagination.
+- Event title and metadata sanitization before terminal output.
 
-- Uses your existing Google accounts from GNOME Online Accounts.
-- No app-specific OAuth client setup or token cache.
-- Read-only Google Calendar API access.
-- One or more GOA Google accounts.
-- Optional read-only private iCal/ICS sources for headless or non-GNOME environments.
-- Colored plain stdout output by default for quick shell use; choose `default`, `evangelion`, or `nerv` with `--theme` or `TCLOCK_WIDGET_THEME`, and disable stdout ANSI colors with `--no-color`.
-- Optional responsive Ratatui UI with screen-fitting `more` behavior.
-- Minimal default rows: day, time, and appointment title only.
-- Subtle category color markers in TUI mode for holidays, birthdays, travel, focus time, out-of-office, meetings, and all-day events.
-- Matching category colors in stdout mode for holidays, birthdays, travel, focus time, out-of-office, meetings, and all-day events.
-- Optional `--details` mode for duration, video, account, calendar, and location columns.
-- Fetches up to 60 days ahead by default; override with `--fetch-days`.
-- Duplicate event suppression across calendars/accounts.
-- Strips terminal control sequences from Google/GOA display text before printing or rendering.
+## Requirements
 
-## Setup
+- macOS 14 Sonoma or newer.
+- A macOS user session. EventKit and the Calendar privacy prompt are not
+  available from headless launch agents or SSH-only sessions.
+- Rust 1.88 or newer when building from source.
 
-### Arch Linux
+## Install
 
-Install from AUR:
+### Release archive
 
-```sh
-yay -S google-calendar-tui-bin      # prebuilt binary from GitHub Releases
-yay -S google-calendar-tui          # builds from source
+Releases contain a universal binary for Apple Silicon and Intel Macs.
+
+```bash
+VERSION=0.1.6
+BASE_URL="https://github.com/akitaonrails/google-calendar-tui/releases/download/v${VERSION}"
+ARCHIVE="macos-calendar-tui-macos-universal.tar.gz"
+mkdir -p "$HOME/.local/bin"
+curl -fLO "$BASE_URL/$ARCHIVE"
+curl -fLO "$BASE_URL/$ARCHIVE.sha256"
+shasum -a 256 -c "$ARCHIVE.sha256"
+tar xzf "$ARCHIVE" macos-calendar-tui
+install -m 755 macos-calendar-tui "$HOME/.local/bin/macos-calendar-tui"
+rm "$ARCHIVE" "$ARCHIVE.sha256" macos-calendar-tui
 ```
 
-### From source
+Ensure `$HOME/.local/bin` is on your `PATH`, then confirm the installation:
 
-Requires Rust 1.88 or newer.
-
-```sh
-cargo install --git https://github.com/akitaonrails/google-calendar-tui
+```bash
+macos-calendar-tui --version
 ```
 
-### GNOME account
+### Build from source
 
-Add your Google account in GNOME:
-
-```text
-GNOME Settings > Online Accounts > Google
+```bash
+git clone https://github.com/akitaonrails/google-calendar-tui.git
+cd google-calendar-tui
+cargo install --path .
 ```
 
-Make sure Calendar is enabled for that account.
+For development from a checkout, use `cargo run --` instead.
 
-Then run:
+### Homebrew (unpublished local tap)
 
-```sh
-google-calendar-tui
+The repository includes a Homebrew-compatible `head` formula but does not publish
+a tap. Homebrew requires custom formulas to live in a tap, so create a local-only
+tap from the checkout and install from it:
+
+```bash
+brew tap-new --no-git local/macos-calendar-tui
+TAP_DIR="$(brew --repository local/macos-calendar-tui)"
+mkdir -p "$TAP_DIR/Formula"
+cp packaging/homebrew/macos-calendar-tui.rb "$TAP_DIR/Formula/"
+brew install --build-from-source --HEAD local/macos-calendar-tui/macos-calendar-tui
 ```
 
-When developing from a checkout, use `cargo run` instead.
+This builds the current repository head with Homebrew's Rust toolchain. A future
+tap can replace this command with a versioned formula that pins a release archive
+and checksum. Remove the local tap with `brew untap local/macos-calendar-tui`.
 
-Default output is colored stdout:
+## Quick Start
+
+Run the agenda:
+
+```bash
+macos-calendar-tui
+```
+
+The first EventKit action asks macOS for Calendar access. Approve the prompt to
+read calendars already configured in Calendar.app. The application is read-only
+and never changes events or calendar settings.
+
+Example output:
 
 ```text
 Today
@@ -71,118 +103,206 @@ Tomorrow
   14:00    Dentist
 ```
 
-## Accounts
+To include duration, source, calendar, location, and a video-call indicator:
 
-List Google Calendar accounts known to GOA:
-
-```sh
-cargo run -- --list-accounts
+```bash
+macos-calendar-tui --details
 ```
 
-Use all accounts by default, or filter by email/display/id:
+To look ahead 14 days instead of the default 60:
 
-```sh
-cargo run -- --account personal@example.com
-cargo run -- --account personal@example.com --account work@example.com
-cargo run -- --account personal,work
+```bash
+macos-calendar-tui --fetch-days 14
 ```
 
-Show extra source/details columns:
+## Select Calendars
 
-```sh
-cargo run -- --details
+List every event calendar that EventKit exposes:
+
+```bash
+macos-calendar-tui --list-calendars
 ```
 
-Disable ANSI colors in stdout mode:
-
-```sh
-cargo run -- --no-color
-NO_COLOR=1 cargo run --
-```
-
-Use the interactive TUI with screen-fitting `more` behavior:
-
-```sh
-cargo run -- --tui
-```
-
-## Headless / WSL / non-GNOME calendars
-
-GOA remains the default. For environments without GNOME Online Accounts, pass one or more private iCal/ICS URLs explicitly:
-
-```sh
-cargo run -- --ics 'https://calendar.google.com/calendar/ical/.../basic.ics'
-cargo run -- --ics 'https://calendar.google.com/calendar/ical/.../basic.ics' --ics 'https://example.com/other.ics'
-cargo run -- --ics 'https://calendar.google.com/calendar/ical/.../basic.ics' --tui
-```
-
-Use Google Calendar's **Secret address in iCal format** for each calendar you want to include. Each URL grants bearer read access to that calendar: do not share it, and remember that passing it on the command line may store it in shell history or expose it briefly in process listings. If it leaks, reset the secret address in Google Calendar settings.
-
-When `--ics` is present, the app skips GOA completely. `--ics` cannot be combined with GOA-only options such as `--list-accounts`, `--account`, or `--all-calendars`.
-
-ICS parsing supports timed events, all-day events, and bounded RRULE/RDATE/EXDATE recurrence expansion. Floating datetimes are interpreted in the local timezone; custom non-IANA `VTIMEZONE` definitions and modified recurring instances may not preserve every Google Calendar API detail.
-
-## TUI commands
-
-Inside `--tui` mode:
-
-- `q` / Esc: quit
-- `m` / Space / Down: more, when hidden appointments remain
-- `0` / Home: return to the first page after using more
-
-## Colors and themes
-
-In stdout mode, appointment rows are colored by category. In `--tui` mode, each appointment row gets a small colored marker and titles stay mostly neutral to avoid visual noise. The selected theme applies to both stdout ANSI colors and TUI colors.
-
-Available themes:
-
-- `default`: the original muted terminal palette.
-- `evangelion`: purple/lavender, orange, and bright green inspired by the classic Evangelion terminal look.
-- `nerv`: orange/amber headers with neon green accents and red out-of-office/urgent markers.
-
-`--no-color` and the `NO_COLOR` environment variable disable ANSI colors only in plain stdout mode. TUI colors still use the selected theme.
-
-When used as a `clock-tui` widget, `google-calendar-tui` also honors `TCLOCK_WIDGET_THEME`; explicit `--theme` wins over the environment variable, and unknown environment values fall back to `default`.
-
-Default category mapping:
-
-- amber: holidays
-- violet: birthdays
-- blue: travel
-- green: focus time
-- red: out-of-office / vacation
-- soft blue: meetings with video links
-- slate: all-day events
-
-Holiday detection uses Google holiday calendar IDs/names plus common holiday terms, including `holiday`, `feriado`, and `festivo`.
-
-## Options
-
-Usage:
+Each tab-separated row contains:
 
 ```text
-google-calendar-tui [OPTIONS]
+calendar title    stable calendar identifier    source title
+```
+
+Filter by exact calendar ID or title. If no exact match exists, the command
+accepts one unique, case-insensitive substring match across calendar ID, title,
+and source.
+
+```bash
+# Exact title
+macos-calendar-tui --calendar Work
+
+# Multiple filters, comma-separated or repeated
+macos-calendar-tui --calendar Personal,Work
+macos-calendar-tui --calendar Personal --calendar Work
+
+# Stable identifier from --list-calendars
+macos-calendar-tui --calendar 7D8E5A12-EXACT-CALENDAR-ID
+```
+
+Ambiguous filters fail with matching calendar labels instead of silently showing
+an unexpected mix of calendars.
+
+## Interactive TUI
+
+Use `--tui` for a Google Calendar-inspired, read-only week view on a desktop
+terminal. On constrained terminals it retains the compact agenda view.
+
+```bash
+macos-calendar-tui --tui
+macos-calendar-tui --calendar Work --details --tui
+```
+
+| Key | Action |
+| --- | --- |
+| `q` | Quit |
+| Tab/Shift-Tab | Select next/previous event without moving the mini-month cursor; the selected card has a contrasting rule below it |
+| `f` | Cycle Header, Month, and Grid focus; the focused region has an accent border |
+| Header focus: Left/Right or `h`/`l` | Move one fetched week backward or forward |
+| Month focus: arrows or `h`/`j`/`k`/`l` | Move the selected day by one day or one week |
+| Grid focus: Up/Down or `j`/`k` | Scroll the week time grid |
+| `t` or Home | Return to today's fetched week |
+| Enter | Reveal or dismiss selected-event details |
+| Left-click a timed event | Select it and open its details |
+| `[` or `]` | Move the mini-month and select its first visible week |
+| `s` | Open or close settings; `d` toggles event detail text there |
+| `r` | Refresh EventKit sources, then re-query the selected EventKit or explicit ICS source |
+| `?` | Open or close the command cheatsheet |
+| Esc | Dismiss the settings or event-details dialog; otherwise shows a quit hint |
+
+In the compact agenda fallback, `m`, Space, or Down reveals more appointments
+and `0` or Home returns to the first page.
+
+TUI refresh is explicit and read-only: it asks EventKit to refresh remote sources
+when needed, then repeats the bounded query. It does not create a background sync
+loop or change calendar data.
+
+## Colors and Themes
+
+The default stdout mode uses ANSI colors to distinguish common event types.
+`--details` never exposes raw terminal sequences from calendar data.
+
+```bash
+macos-calendar-tui --theme default
+macos-calendar-tui --theme evangelion
+macos-calendar-tui --theme nerv
+macos-calendar-tui --no-color
+NO_COLOR=1 macos-calendar-tui
+```
+
+`TCLOCK_WIDGET_THEME` supplies the default theme when it is set to `default`,
+`evangelion`, or `nerv`; an explicit `--theme` always wins. `--no-color` and
+`NO_COLOR` affect plain stdout only. The TUI retains its selected color palette.
+
+## Private ICS Sources
+
+Use `--ics` to fetch explicit private iCalendar feeds instead of EventKit:
+
+```bash
+macos-calendar-tui --ics 'https://calendar.example.invalid/private.ics'
+macos-calendar-tui \
+  --ics 'https://example.invalid/personal.ics' \
+  --ics 'https://example.invalid/work.ics' \
+  --tui
+```
+
+ICS mode skips EventKit entirely and never asks for Calendar permission. It
+supports timed events, all-day events, and bounded RRULE/RDATE/EXDATE expansion.
+Custom non-IANA `VTIMEZONE` definitions and modified recurring instances can
+lose provider-specific fidelity.
+
+An ICS URL is a bearer secret. Do not share it, commit it, put it in a shell
+alias, or pass it through an environment that logs command lines. If a Google
+Calendar secret iCal address leaks, reset it in Google Calendar settings.
+
+`--ics` cannot be combined with `--calendar` or `--list-calendars`.
+
+## Command Reference
+
+```text
+macos-calendar-tui [OPTIONS]
 ```
 
 | Option | Description |
 | --- | --- |
-| `-a, --account <ACCOUNT>` | Filter GOA accounts by exact id, email, display name, or object path. If there is no exact match, a case-insensitive substring match is used. Repeat the flag or comma-separate values, for example `--account personal@example.com --account work@example.com` or `--account personal,work`. |
-| `--list-accounts` | List usable Google Calendar accounts known to GNOME Online Accounts and exit without fetching events. Respects `--account` filters. |
-| `--all-calendars` | Include calendars that are hidden or unselected in Google Calendar. Without this flag, only primary and selected calendars are read. Free/busy-only calendars are still skipped. |
-| `--ics <URL>` | Fetch events from a private iCal/ICS URL instead of GOA. Repeat for multiple calendars. Conflicts with `--list-accounts`, `--account`, and `--all-calendars`. Treat URLs as secrets. |
-| `--details` | Show extra columns after the title: duration, `Meet` when a video link is detected, GOA account, calendar name, and location when present. |
-| `--tui` | Use the interactive Ratatui screen-fitting view instead of plain stdout. In TUI mode, `m`, Space, or Down reveals more hidden appointments; `0` or Home returns to the top; `q` or Esc quits. |
-| `--theme <THEME>` | Color theme for stdout ANSI and TUI rendering. Allowed values: `default`, `evangelion`, `nerv`. Defaults to `TCLOCK_WIDGET_THEME` when it is one of those names, then `default`. |
-| `--no-color` | Disable ANSI colors in plain stdout mode. The `NO_COLOR` environment variable also disables stdout colors. TUI colors still use `--theme`. |
-| `--fetch-days <DAYS>` | Number of future days to fetch once at startup. Default: `60`. Values below `1` are clamped to `1`. |
-| `--max-results-per-calendar <N>` | Maximum events requested per calendar page. Default: `2500`. Values are clamped to Google Calendar's API range of `1..=2500`. |
-| `-h, --help` | Print help and exit. |
-| `-V, --version` | Print the package version and exit. |
+| `-c, --calendar <FILTER>` | Filter EventKit calendars. Repeat or comma-separate values. |
+| `--list-calendars` | List EventKit event calendars and exit. |
+| `--ics <URL>` | Fetch one private ICS source instead of EventKit. Repeat for multiple sources. |
+| `--details` | Show duration, video indicator, source, calendar, and location when available. |
+| `--tui` | Open the interactive screen-fitting terminal agenda. |
+| `--theme <THEME>` | Select `default`, `evangelion`, or `nerv`. |
+| `--no-color` | Disable ANSI colors in plain stdout output. |
+| `--fetch-days <DAYS>` | Future lookahead window; defaults to 60 and clamps values below one to one. |
+| `-h, --help` | Print help without accessing EventKit or requesting permission. |
+| `-V, --version` | Print the application version. |
 
-## Notes
+## Permissions and Troubleshooting
 
-GOA returns short-lived access tokens over D-Bus. The app does not persist Google tokens. If GOA says the account needs attention, fix it in GNOME Settings and run the app again.
+### Calendar access was denied
 
-By default, only your primary and selected Google calendars are read. Use `--all-calendars` only when you also want calendars hidden/unselected in Google Calendar.
+Grant access, then rerun the command:
 
-Private ICS mode is also read-only and fetches once, but it cannot list calendars or infer Google account metadata. Multiple calendars require multiple `--ics` flags.
+```text
+System Settings > Privacy & Security > Calendars
+```
+
+If the application does not appear in the list after an interrupted or stale
+permission prompt, reset its TCC record and run `--list-calendars` again:
+
+```bash
+tccutil reset Calendars dev.akitaonrails.macos-calendar-tui
+```
+
+### No calendars are listed
+
+Open Calendar.app and confirm at least one event calendar is enabled. Account
+configuration and sync are managed by macOS, not this application.
+
+### No upcoming appointments
+
+The query succeeded but the selected calendars have no events in the configured
+lookahead range. Increase `--fetch-days` or check the selected calendar filter.
+
+### A video event is not marked
+
+EventKit does not consistently expose provider-specific conference metadata.
+The indicator is detected from standard event URLs, locations, and notes, so it
+is intentionally best-effort.
+
+## Privacy and Security
+
+- EventKit remains the default source; macOS owns authentication and sync.
+- The application performs one bounded read and exits. It does not poll or write
+  to the calendar database.
+- Calendar-provided titles, locations, source names, and errors are sanitized
+  before terminal display.
+- Private ICS URLs are never printed in application errors.
+- See `docs/SECURITY.md` for the project security contract.
+
+## Development
+
+```bash
+cargo fmt --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked --all-targets
+cargo audit
+cargo package --locked
+```
+
+See [`docs/MANUAL_SMOKE_TEST.md`](docs/MANUAL_SMOKE_TEST.md) for the required
+manual TCC/EventKit and ICS-isolation smoke checks. Test `--ics` only with a
+private feed you are authorized to use.
+
+The product, CLI, security, architecture, and delivery specifications live in
+`docs/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for pull request expectations,
+[SECURITY.md](SECURITY.md) for vulnerability reporting, and
+[CHANGELOG.md](CHANGELOG.md) for release notes.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

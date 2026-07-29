@@ -1,29 +1,61 @@
 # AGENTS.md
 
-## Repo shape
-- Single Rust 2024 binary crate (`google-calendar-tui`, rust-version 1.88); real entrypoint is `src/main.rs`.
-- Module split: `calendar.rs` handles GOA D-Bus account discovery, Google Calendar HTTP fetch/conversion, filtering, sanitization, dedupe; `ics.rs` handles opt-in private iCal/ICS fetch/parse; `display.rs` handles stdout labels/colors; `ui.rs` handles Ratatui TUI rendering and input.
-- The app is intentionally read-only: default GOA mode gets short-lived Google tokens and does not persist tokens; opt-in `--ics` mode treats URLs as bearer read secrets; both modes fetch once, print/render, and exit.
+## Product Contract
 
-## Commands to trust
-- Run locally: `cargo run --` (default colored stdout), `cargo run -- --tui`, or headless/non-GNOME with `cargo run -- --ics '<secret-url>'`.
-- GOA-dependent smoke checks: `cargo run -- --list-accounts`, `cargo run -- --account personal@example.com`, `cargo run -- --details`, `cargo run -- --no-color`.
-- CI quality order: `cargo fmt --check` → `cargo clippy --locked --all-targets --all-features -- -D warnings` → `cargo test --locked --all-targets` → `cargo audit` → `cargo package --locked`.
-- Focused unit test example: `cargo test --locked sanitize_display_text` or `cargo test --locked more_can_advance_to_later_days_when_next_hidden_event_is_not_same_week`.
-- CI installs `nasm` because `ring` assembles primitives; if linking/building fails around crypto assembly, check that dependency first.
+- `macos-calendar-tui` is a macOS 14+ read-only terminal agenda.
+- Calendar data comes from the user's local EventKit store, which macOS syncs
+  from configured Calendar accounts. The application must not own OAuth tokens,
+  make Google Calendar REST calls, or use D-Bus.
+- The application fetches once, renders once, and exits. It never creates,
+  changes, or deletes events or calendars.
+- `--ics` remains an explicit alternative source. ICS URLs are bearer secrets:
+  never print, log, snapshot, or include them in test fixtures.
 
-## Behavior invariants worth preserving
-- Default calendar scope is primary + selected Google calendars only; `--all-calendars` may include hidden/unselected calendars, but free/busy-only calendars are still skipped.
-- `--ics` must remain opt-in and skip GOA entirely; keep it mutually exclusive with GOA-only `--list-accounts`, `--account`, and `--all-calendars`.
-- Never print/log full ICS URLs: Google secret iCal links are bearer read access and may also appear in shell history/process listings.
-- Keep external Google/GOA strings sanitized before display/errors; tests cover ANSI, OSC, bidi marks, tabs, and newlines.
-- Account filtering accepts exact id/email/display/path first, then case-insensitive substring matches, and must reject ambiguous filters.
-- Duplicate events should prefer confirmed primary-calendar events with richer details such as Meet links.
-- Stdout colors must respect both `--no-color` and `NO_COLOR`; TUI uses Ratatui colors separately.
-- TUI must fit the terminal, truncate by display width (`unicode-width`), and preserve the `m`/Space/Down “more” flow plus `0`/Home reset.
+## Repository Shape
 
-## Release/package notes
-- Release workflow requires a semver tag `vX.Y.Z` that matches `Cargo.toml` package version.
-- AUR packaging lives in `packaging/aur/`; keep `pkgver` in both `PKGBUILD` and `PKGBUILD-bin` aligned with `Cargo.toml` when bumping versions.
-- Source AUR build disables LTO/debug because `ring`/rustls objects and Arch defaults can otherwise cause link/debug-package issues.
-- Release builds x86_64 natively with `cargo` and aarch64 with `cross`; native release tests only run for x86_64 in CI.
+- Single Rust 2024 binary crate; entrypoint: `src/main.rs`.
+- `src/calendar.rs`: provider-neutral event model, text sanitization, event
+  category mapping, ordering, and deduplication.
+- `src/eventkit.rs`: macOS EventKit authorization, calendar discovery, and
+  event query adapter. Keep Objective-C interop isolated here.
+- `src/ics.rs`: private ICS fetch/parse adapter.
+- `src/display.rs` and `src/ui.rs`: stdout and Ratatui presentation only.
+- Design specifications live in `docs/`; consult `docs/ARCHITECTURE.md`,
+  `docs/CLI.md`, `docs/PRODUCT.md`, `docs/SECURITY.md`, and `docs/ROADMAP.md`
+  before changing their respective concerns.
+
+## Non-Negotiable Behavior
+
+- Calendar strings are untrusted input. Sanitize terminal controls, bidi marks,
+  and disruptive whitespace before rendering or including values in errors.
+- Calendar filtering resolves exact ID/name matches first, then only a unique
+  case-insensitive substring. Ambiguous filters must fail with safe candidate
+  labels.
+- EventKit access must be requested only for an action that needs it; `--help`
+  and invalid CLI validation must never open a TCC prompt.
+- Treat an EventKit denial or restriction as an actionable user error pointing
+  to System Settings > Privacy & Security > Calendars.
+- Keep the current stdout `NO_COLOR` contract and terminal-fitting TUI pagination
+  behavior.
+- Do not infer Google-only fields that EventKit does not expose. Preserve data
+  fidelity over cosmetic classification.
+
+## Verification
+
+- Automated gate: `cargo fmt --check`, `cargo clippy --locked --all-targets
+  --all-features -- -D warnings`, `cargo test --locked --all-targets`,
+  `cargo audit`, then `cargo package --locked`.
+- Focused pure tests should accompany changes to parsing, filtering,
+  sanitization, sorting, dedupe, or CLI validation.
+- EventKit requires a manual macOS session smoke check: `--list-calendars`,
+  permission approval, filtered stdout, `--details`, and `--tui`.
+- Do not make live-calendar tests part of the default test suite. They require
+  user data and TCC consent.
+
+## Release Constraints
+
+- Release tags use `vX.Y.Z` and must match `Cargo.toml`.
+- Ship a universal macOS artifact and retain an explicit binary `Info.plist`
+  with `NSCalendarsFullAccessUsageDescription`.
+- Ensure the release pipeline validates the embedded usage description before
+  publishing.
