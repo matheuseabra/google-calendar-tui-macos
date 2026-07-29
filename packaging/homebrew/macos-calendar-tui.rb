@@ -1,7 +1,7 @@
 class MacosCalendarTui < Formula
   desc "Read-only terminal agenda for macOS Calendar"
-  homepage "https://github.com/akitaonrails/google-calendar-tui"
-  head "https://github.com/akitaonrails/google-calendar-tui.git", branch: "main"
+  homepage "https://github.com/matheuseabra/google-calendar-tui-macos"
+  head "https://github.com/matheuseabra/google-calendar-tui-macos.git", branch: "main"
 
   depends_on "rust" => :build
 

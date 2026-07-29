@@ -1,10 +1,10 @@
 [package]
 name = "macos-calendar-tui"
-version = "0.1.6"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "A quiet read-only terminal agenda for macOS Calendar"
-repository = "https://github.com/akitaonrails/google-calendar-tui"
+repository = "https://github.com/matheuseabra/google-calendar-tui-macos"
 readme = "README.md"
 license = "MIT"
 build = "build.rs"

@@ -7,6 +7,13 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-07-29
+
+### Added
+
+- Added a read-only macOS EventKit source, universal macOS release artifact, and
+  interactive week-view TUI.
+
 ### Changed
 
 - Improved week-view selection, event spacing, refresh behavior, and event

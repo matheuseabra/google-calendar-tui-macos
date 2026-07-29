@@ -34,8 +34,8 @@ interactive terminal view that fits the available screen space.
 Releases contain a universal binary for Apple Silicon and Intel Macs.
 
 ```bash
-VERSION=0.1.6
-BASE_URL="https://github.com/akitaonrails/google-calendar-tui/releases/download/v${VERSION}"
+VERSION=0.2.0
+BASE_URL="https://github.com/matheuseabra/google-calendar-tui-macos/releases/download/v${VERSION}"
 ARCHIVE="macos-calendar-tui-macos-universal.tar.gz"
 mkdir -p "$HOME/.local/bin"
 curl -fLO "$BASE_URL/$ARCHIVE"
@@ -55,8 +55,8 @@ macos-calendar-tui --version
 ### Build from source
 
 ```bash
-git clone https://github.com/akitaonrails/google-calendar-tui.git
-cd google-calendar-tui
+git clone https://github.com/matheuseabra/google-calendar-tui-macos.git
+cd google-calendar-tui-macos
 cargo install --path .
 ```
 
