@@ -29,26 +29,10 @@ OAuth client setup, token cache, background daemon, or calendar write access.
 
 ### Release archive
 
-Releases contain a universal binary for Apple Silicon and Intel Macs.
-
-```bash
-VERSION=0.2.1
-BASE_URL="https://github.com/matheuseabra/google-calendar-tui-macos/releases/download/v${VERSION}"
-ARCHIVE="macos-calendar-tui-macos-universal.tar.gz"
-mkdir -p "$HOME/.local/bin"
-curl -fLO "$BASE_URL/$ARCHIVE"
-curl -fLO "$BASE_URL/$ARCHIVE.sha256"
-shasum -a 256 -c "$ARCHIVE.sha256"
-tar xzf "$ARCHIVE" macos-calendar-tui
-install -m 755 macos-calendar-tui "$HOME/.local/bin/macos-calendar-tui"
-rm "$ARCHIVE" "$ARCHIVE.sha256" macos-calendar-tui
-```
-
-Ensure `$HOME/.local/bin` is on your `PATH`, then confirm the installation:
-
-```bash
-macos-calendar-tui --version
-```
+Universal Apple Silicon and Intel archives are published on the
+[GitHub Releases page](https://github.com/matheuseabra/google-calendar-tui-macos/releases)
+after a successful native release build. Verify the adjacent SHA-256 checksum
+before installing an archive.
 
 ### Build from source
 
