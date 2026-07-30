@@ -70,7 +70,7 @@ Install the current release from the public tap:
 brew install matheuseabra/tap/macos-calendar-tui
 ```
 
-This builds the signed source release with Homebrew's Rust toolchain. Upgrade with
+This builds the versioned source release with Homebrew's Rust toolchain. Upgrade with
 `brew upgrade macos-calendar-tui` and remove it with `brew uninstall macos-calendar-tui`.
 
 ## Quick Start
