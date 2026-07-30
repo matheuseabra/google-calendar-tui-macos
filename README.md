@@ -62,23 +62,16 @@ cargo install --path .
 
 For development from a checkout, use `cargo run --` instead.
 
-### Homebrew (unpublished local tap)
+### Homebrew
 
-The repository includes a Homebrew-compatible `head` formula but does not publish
-a tap. Homebrew requires custom formulas to live in a tap, so create a local-only
-tap from the checkout and install from it:
+Install the current release from the public tap:
 
 ```bash
-brew tap-new --no-git local/macos-calendar-tui
-TAP_DIR="$(brew --repository local/macos-calendar-tui)"
-mkdir -p "$TAP_DIR/Formula"
-cp packaging/homebrew/macos-calendar-tui.rb "$TAP_DIR/Formula/"
-brew install --build-from-source --HEAD local/macos-calendar-tui/macos-calendar-tui
+brew install matheuseabra/tap/macos-calendar-tui
 ```
 
-This builds the current repository head with Homebrew's Rust toolchain. A future
-tap can replace this command with a versioned formula that pins a release archive
-and checksum. Remove the local tap with `brew untap local/macos-calendar-tui`.
+This builds the signed source release with Homebrew's Rust toolchain. Upgrade with
+`brew upgrade macos-calendar-tui` and remove it with `brew uninstall macos-calendar-tui`.
 
 ## Quick Start
 
