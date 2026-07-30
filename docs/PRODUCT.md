@@ -23,11 +23,11 @@ re-query the same bounded range without restarting.
 
 | Flow | Outcome |
 | --- | --- |
-| First agenda run | macOS asks for Calendar permission, then the agenda renders. |
+| First calendar run | macOS asks for Calendar permission, then the week calendar renders. |
 | List calendars | User sees calendar ID, calendar title, and source title to construct a filter. |
 | Filter calendars | User sees only uniquely selected calendars. |
 | Use details | User sees duration, source, calendar, and location when supplied. |
-| Use TUI | User sees a Google Calendar-inspired, read-only week view on desktop terminals, with the existing agenda as the constrained-terminal fallback. |
+| Use calendar | User sees a Google Calendar-inspired, read-only week view. Small terminals show a resize message. |
 | Refresh TUI | User presses `r` to re-query the original EventKit or explicit ICS source and sees a success or failure notification. |
 | Use ICS | User supplies explicit private feeds without invoking EventKit. |
 
@@ -48,6 +48,6 @@ re-query the same bounded range without restarting.
 - `--ics` remains usable without granting Calendar permission.
 - Permission denial is understandable and recoverable without exposing internal
   Objective-C or TCC details.
-- The week-view TUI is navigable entirely by keyboard and clearly falls back to
-  an agenda when a week grid is not readable. See
+- The week-view TUI is navigable entirely by keyboard and clearly requests a
+  larger terminal when a week grid is not readable. See
   `docs/TUI_WEEK_VIEW.md`.

@@ -7,6 +7,13 @@ this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-07-30
+
+### Changed
+
+- Made the interactive week calendar the only event view and removed the agenda
+  fallback from production builds.
+
 ## [0.2.0] - 2026-07-29
 
 ### Added

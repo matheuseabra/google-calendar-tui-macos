@@ -35,8 +35,7 @@
   and invalid CLI validation must never open a TCC prompt.
 - Treat an EventKit denial or restriction as an actionable user error pointing
   to System Settings > Privacy & Security > Calendars.
-- Keep the current stdout `NO_COLOR` contract and terminal-fitting TUI pagination
-  behavior.
+- Keep the terminal-fitting week-calendar resize behavior.
 - Do not infer Google-only fields that EventKit does not expose. Preserve data
   fidelity over cosmetic classification.
 
@@ -48,7 +47,7 @@
 - Focused pure tests should accompany changes to parsing, filtering,
   sanitization, sorting, dedupe, or CLI validation.
 - EventKit requires a manual macOS session smoke check: `--list-calendars`,
-  permission approval, filtered stdout, `--details`, and `--tui`.
+  permission approval, filtered calendar, and `--details`.
 - Do not make live-calendar tests part of the default test suite. They require
   user data and TCC consent.
 

@@ -3,16 +3,14 @@
 A quiet, read-only terminal agenda for the calendars already configured in
 macOS Calendar.
 
-It queries EventKit once, renders upcoming appointments, and exits. There is no
+It queries EventKit once and renders an interactive week calendar. There is no
 OAuth client setup, token cache, background daemon, or calendar write access.
-Use the default stdout output for scripts and widgets, or `--tui` for an
-interactive terminal view that fits the available screen space.
 
 ## What It Supports
 
 - Event calendars synced by macOS: iCloud, Google, Exchange, CalDAV,
   subscribed, and local calendars.
-- One-shot agenda output grouped by local date.
+- Interactive week calendar with keyboard navigation and event details.
 - Calendar filtering by stable identifier, title, or source.
 - Optional private iCalendar/ICS feeds without macOS Calendar access.
 - ANSI-colored stdout and three built-in themes: `default`, `evangelion`, and
@@ -34,7 +32,7 @@ interactive terminal view that fits the available screen space.
 Releases contain a universal binary for Apple Silicon and Intel Macs.
 
 ```bash
-VERSION=0.2.0
+VERSION=0.2.1
 BASE_URL="https://github.com/matheuseabra/google-calendar-tui-macos/releases/download/v${VERSION}"
 ARCHIVE="macos-calendar-tui-macos-universal.tar.gz"
 mkdir -p "$HOME/.local/bin"
@@ -75,7 +73,7 @@ This builds the versioned source release with Homebrew's Rust toolchain. Upgrade
 
 ## Quick Start
 
-Run the agenda:
+Open the calendar:
 
 ```bash
 macos-calendar-tui
@@ -85,18 +83,7 @@ The first EventKit action asks macOS for Calendar access. Approve the prompt to
 read calendars already configured in Calendar.app. The application is read-only
 and never changes events or calendar settings.
 
-Example output:
-
-```text
-Today
-  09:00    Standup
-  all-day  Some holiday
-
-Tomorrow
-  14:00    Dentist
-```
-
-To include duration, source, calendar, location, and a video-call indicator:
+To show event time and title in sufficiently large cards:
 
 ```bash
 macos-calendar-tui --details
@@ -141,14 +128,15 @@ macos-calendar-tui --calendar 7D8E5A12-EXACT-CALENDAR-ID
 Ambiguous filters fail with matching calendar labels instead of silently showing
 an unexpected mix of calendars.
 
-## Interactive TUI
+## Calendar View
 
-Use `--tui` for a Google Calendar-inspired, read-only week view on a desktop
-terminal. On constrained terminals it retains the compact agenda view.
+The default view is a Google Calendar-inspired, read-only week calendar. It
+requires a terminal at least 94 columns by 22 rows; smaller terminals show a
+resize message instead of an agenda-list fallback.
 
 ```bash
-macos-calendar-tui --tui
-macos-calendar-tui --calendar Work --details --tui
+macos-calendar-tui
+macos-calendar-tui --calendar Work --details
 ```
 
 | Key | Action |
@@ -168,9 +156,6 @@ macos-calendar-tui --calendar Work --details --tui
 | `?` | Open or close the command cheatsheet |
 | Esc | Dismiss the settings or event-details dialog; otherwise shows a quit hint |
 
-In the compact agenda fallback, `m`, Space, or Down reveals more appointments
-and `0` or Home returns to the first page.
-
 TUI refresh is explicit and read-only: it asks EventKit to refresh remote sources
 when needed, then repeats the bounded query. It does not create a background sync
 loop or change calendar data.
@@ -184,13 +169,10 @@ The default stdout mode uses ANSI colors to distinguish common event types.
 macos-calendar-tui --theme default
 macos-calendar-tui --theme evangelion
 macos-calendar-tui --theme nerv
-macos-calendar-tui --no-color
-NO_COLOR=1 macos-calendar-tui
 ```
 
 `TCLOCK_WIDGET_THEME` supplies the default theme when it is set to `default`,
-`evangelion`, or `nerv`; an explicit `--theme` always wins. `--no-color` and
-`NO_COLOR` affect plain stdout only. The TUI retains its selected color palette.
+`evangelion`, or `nerv`; an explicit `--theme` always wins.
 
 ## Private ICS Sources
 
@@ -227,9 +209,7 @@ macos-calendar-tui [OPTIONS]
 | `--list-calendars` | List EventKit event calendars and exit. |
 | `--ics <URL>` | Fetch one private ICS source instead of EventKit. Repeat for multiple sources. |
 | `--details` | Show duration, video indicator, source, calendar, and location when available. |
-| `--tui` | Open the interactive screen-fitting terminal agenda. |
 | `--theme <THEME>` | Select `default`, `evangelion`, or `nerv`. |
-| `--no-color` | Disable ANSI colors in plain stdout output. |
 | `--fetch-days <DAYS>` | Future lookahead window; defaults to 60 and clamps values below one to one. |
 | `-h, --help` | Print help without accessing EventKit or requesting permission. |
 | `-V, --version` | Print the application version. |

@@ -1,11 +1,18 @@
+#[cfg(test)]
 use chrono::NaiveDate;
 
+#[cfg(test)]
 use crate::calendar::{CalendarEvent, EventCategory};
 
+#[cfg(test)]
 const DAY_LABEL_FORMAT: &str = "%a %b %-d";
+#[cfg(test)]
 const TIME_LABEL_FORMAT: &str = "%H:%M";
+#[cfg(test)]
 const ANSI_RESET: &str = "\u{1b}[0m";
+#[cfg(test)]
 const ANSI_BOLD: &str = "1";
+#[cfg(test)]
 const ANSI_ITALIC: &str = "3";
 
 pub const FG: RgbColor = RgbColor::new(218, 218, 218);
@@ -120,6 +127,7 @@ impl Palette {
         all_day: RgbColor::new(102, 102, 102),
     };
 
+    #[cfg(test)]
     pub const fn category_color(self, category: EventCategory) -> RgbColor {
         match category {
             EventCategory::Holiday => self.holiday,
@@ -147,6 +155,7 @@ impl RgbColor {
     }
 }
 
+#[cfg(test)]
 pub fn day_label(date: NaiveDate, today: NaiveDate) -> String {
     if date == today {
         "Today".to_string()
@@ -157,10 +166,13 @@ pub fn day_label(date: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn compact_day_label(date: NaiveDate) -> String {
     date.format(DAY_LABEL_FORMAT).to_string()
 }
 
+#[cfg(test)]
 pub fn time_label(event: &CalendarEvent) -> String {
     if event.all_day {
         if event.is_multi_day() {
@@ -187,10 +199,13 @@ pub fn format_duration(minutes: i64) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn stdout_colors_enabled(disabled_by_cli: bool) -> bool {
     !disabled_by_cli && std::env::var_os("NO_COLOR").is_none()
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn colorize_day_label(
     label: &str,
     date: NaiveDate,
@@ -206,6 +221,8 @@ pub fn colorize_day_label(
     ansi_color(label, color, true, false, enabled)
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn colorize_time_label(
     label: &str,
     category: EventCategory,
@@ -219,6 +236,7 @@ pub fn colorize_time_label(
     ansi_color(label, color, false, false, enabled)
 }
 
+#[cfg(test)]
 pub fn colorize_title(
     label: &str,
     category: EventCategory,
@@ -234,10 +252,13 @@ pub fn colorize_title(
     )
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn colorize_details(label: &str, enabled: bool, palette: Palette) -> String {
     ansi_color(label, palette.dim, false, false, enabled)
 }
 
+#[cfg(test)]
 fn ansi_color(label: &str, color: RgbColor, bold: bool, italic: bool, enabled: bool) -> String {
     if !enabled {
         return label.to_string();

@@ -10,7 +10,7 @@ Calendar store and are intentionally excluded from the automated test suite.
 3. Run `cargo run -- --help`; it must exit without a Calendar prompt.
 4. Run `cargo run -- --list-calendars`; approve the Calendar prompt if macOS shows it, and confirm each row contains a title, stable identifier, and source title.
 5. Copy one exact calendar identifier, then run `cargo run -- --calendar '<identifier>' --details`. Confirm the output contains only that calendar and that available duration, source, calendar, and location details are readable.
-6. Run `cargo run -- --tui`, confirm the initial agenda fits the terminal, then verify `m`, Space, Down, `0`, Home, `q`, and Escape perform their documented navigation actions.
+6. Run `cargo run --`, confirm the week calendar renders, then verify focus, event selection, refresh, settings, help, `q`, and Escape perform their documented actions.
 7. Deny Calendar permission after another `tccutil reset` and run `cargo run -- --list-calendars`. Confirm the error directs the user to System Settings > Privacy & Security > Calendars without Objective-C or TCC internals.
 
 ## ICS Isolation

@@ -13,10 +13,8 @@ macos-calendar-tui [OPTIONS]
 | `-c, --calendar <FILTER>` | Repeatable and comma-separated EventKit calendar filter. Exact identifier/title wins; otherwise one unique case-insensitive substring is required. |
 | `--list-calendars` | Print usable EventKit calendars as title, identifier, and source; do not fetch events. |
 | `--ics <URL>` | Repeatable private ICS source. Conflicts with `--calendar` and `--list-calendars`; skips EventKit entirely. |
-| `--details` | Add duration, source, calendar, and location columns where available. |
-| `--tui` | Open the interactive week calendar on readable desktop terminals; it falls back to the terminal-fitting agenda when a grid is not readable. |
+| `--details` | Show event time and title in sufficiently large event cards. |
 | `--theme <THEME>` | Select `default`, `evangelion`, or `nerv`. Explicit value wins over `TCLOCK_WIDGET_THEME`. |
-| `--no-color` | Disable stdout ANSI colors. `NO_COLOR` has the same stdout effect. |
 | `--fetch-days <DAYS>` | Inclusive future lookahead. Values lower than one clamp to one. |
 | `-h, --help` | Print usage without querying EventKit or asking for permission. |
 | `-V, --version` | Print version without querying EventKit or asking for permission. |
@@ -32,10 +30,8 @@ macos-calendar-tui [OPTIONS]
 
 ## Output Contracts
 
-- Default output groups events by local calendar date and includes time plus
-  title.
-- All-day events use `all-day` as the time label.
-- Empty successful queries print `No upcoming appointments.`.
+- Default output is the interactive week calendar; terminals smaller than 94
+  columns by 22 rows show a resize message rather than an agenda fallback.
 - `--list-calendars` uses tab-separated machine-readable columns in this order:
   calendar title, calendar identifier, source title.
 - No output may contain ANSI/OSC control sequences from provider data.

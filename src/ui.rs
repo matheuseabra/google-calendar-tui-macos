@@ -20,20 +20,36 @@ use ratatui::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+#[cfg(test)]
 use crate::{
-    calendar::{CalendarEvent, EventCategory, sanitize_display_text},
-    display::{Palette, RgbColor, compact_day_label, day_label, format_duration, time_label},
+    calendar::EventCategory,
+    display::{compact_day_label, day_label, time_label},
+};
+use crate::{
+    calendar::{CalendarEvent, sanitize_display_text},
+    display::{Palette, RgbColor, format_duration},
 };
 
 const EVENT_POLL_INTERVAL_MS: u64 = 250;
+#[cfg(test)]
 const MIN_BODY_WIDTH: usize = 10;
+#[cfg(test)]
 const MIN_BODY_ROWS: usize = 2;
+#[cfg(test)]
 const COMPACT_EVENT_WIDTH: usize = 18;
+#[cfg(test)]
 const CATEGORY_MARKER_MIN_WIDTH: usize = 20;
+#[cfg(test)]
 const META_MIN_TITLE_GAP: usize = 12;
+#[cfg(test)]
 const SOURCE_META_MIN_WIDTH: usize = 60;
+#[cfg(test)]
 const LOCATION_META_MIN_WIDTH: usize = 96;
+#[cfg(test)]
+#[allow(dead_code)]
 const FOOTER_TINY_WIDTH: usize = 20;
+#[cfg(test)]
+#[allow(dead_code)]
 const FOOTER_COMPACT_WIDTH: usize = 36;
 const WEEK_MIN_WIDTH: u16 = 94;
 const WEEK_MIN_HEIGHT: u16 = 22;
@@ -44,12 +60,16 @@ const TIME_SCROLL_STEP_MINUTES: i64 = 60;
 const WEEK_VISIBLE_MINUTES_PER_ROW: i64 = 60;
 const EVENT_CARD_SEPARATOR_ROWS: u16 = 1;
 
+#[cfg_attr(test, allow(dead_code))]
 #[derive(Debug)]
 struct App {
     events: Vec<CalendarEvent>,
     show_details: bool,
+    #[cfg(test)]
     start_index: usize,
+    #[cfg(test)]
     period_end_index: Option<usize>,
+    #[cfg(test)]
     last_plan: PlanSummary,
     palette: Palette,
     week_start: NaiveDate,
@@ -86,6 +106,7 @@ pub(crate) struct RefreshResult {
     pub(crate) range_end: NaiveDate,
 }
 
+#[cfg_attr(test, allow(dead_code))]
 impl App {
     fn new(
         events: Vec<CalendarEvent>,
@@ -101,8 +122,11 @@ impl App {
         Self {
             events,
             show_details,
+            #[cfg(test)]
             start_index: 0,
+            #[cfg(test)]
             period_end_index: None,
+            #[cfg(test)]
             last_plan: PlanSummary::default(),
             palette,
             week_start: week_start(today),
@@ -121,6 +145,7 @@ impl App {
         }
     }
 
+    #[cfg(test)]
     fn more(&mut self) {
         if self.last_plan.can_more
             && let Some(index) = self.last_plan.first_hidden
@@ -130,6 +155,7 @@ impl App {
         }
     }
 
+    #[cfg(test)]
     fn top(&mut self) {
         self.start_index = 0;
         self.period_end_index = None;
@@ -286,6 +312,7 @@ impl App {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Default)]
 struct PlanSummary {
     first_hidden: Option<usize>,
@@ -459,12 +486,6 @@ fn run_loop(
                                 _ => {}
                             },
                         },
-                    }
-                } else {
-                    match key.code {
-                        KeyCode::Char('m') | KeyCode::Char(' ') | KeyCode::Down => app.more(),
-                        KeyCode::Home | KeyCode::Char('0') => app.top(),
-                        _ => {}
                     }
                 }
             }
@@ -1366,47 +1387,31 @@ fn centered_rect(area: Rect, width_percent: u16, height_percent: u16) -> Rect {
 fn render(frame: &mut Frame<'_>, app: &mut App) {
     let area = frame.area();
     app.event_hitboxes.clear();
-    if app_week_mode(area) {
-        render_week_view(frame, app);
+    if !app_week_mode(area) {
+        frame.render_widget(
+            Paragraph::new(vec![
+                Line::styled(
+                    "Calendar week view needs a larger terminal",
+                    Style::default()
+                        .fg(tui_color(app.palette.foreground))
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Line::styled(
+                    format!(
+                        "Resize to at least {WEEK_MIN_WIDTH} columns by {WEEK_MIN_HEIGHT} rows. q quits."
+                    ),
+                    Style::default().fg(tui_color(app.palette.muted)),
+                ),
+            ])
+            .block(Block::default().borders(Borders::ALL)),
+            area,
+        );
         return;
     }
-    let width = area.width as usize;
-
-    if area.height < 2 {
-        let line = if app.events.is_empty() {
-            "No upcoming appointments. q quit"
-        } else {
-            "Upcoming appointments. q quit"
-        };
-        frame.render_widget(Paragraph::new(truncate_to_width(line, width)), area);
-        app.last_plan = PlanSummary::default();
-        return;
-    }
-
-    let chunks = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(area);
-
-    let (body_lines, summary) = build_body_plan(
-        &app.events,
-        app.start_index,
-        app.period_end_index,
-        app.show_details,
-        chunks[0].height as usize,
-        width,
-        app.palette,
-    );
-    app.last_plan = summary;
-
-    frame.render_widget(Paragraph::new(body_lines), chunks[0]);
-    frame.render_widget(
-        Paragraph::new(footer_text(app, width))
-            .style(Style::default().fg(tui_color(app.palette.muted))),
-        chunks[1],
-    );
-    if app.show_settings {
-        render_settings(frame, app);
-    }
+    render_week_view(frame, app);
 }
 
+#[cfg(test)]
 fn build_body_plan(
     events: &[CalendarEvent],
     start_index: usize,
@@ -1479,6 +1484,7 @@ fn build_body_plan(
     (lines, summary)
 }
 
+#[cfg(test)]
 fn day_header(date: NaiveDate, today: NaiveDate, width: usize, palette: Palette) -> Line<'static> {
     let label = day_label(date, today);
     let color = if date == today {
@@ -1495,6 +1501,7 @@ fn day_header(date: NaiveDate, today: NaiveDate, width: usize, palette: Palette)
     ))
 }
 
+#[cfg(test)]
 fn event_line(
     event: &CalendarEvent,
     show_details: bool,
@@ -1561,6 +1568,7 @@ fn tui_color(color: RgbColor) -> Color {
     Color::Rgb(color.red, color.green, color.blue)
 }
 
+#[cfg(test)]
 fn time_style(category: EventCategory, palette: Palette) -> Style {
     match category {
         EventCategory::Holiday | EventCategory::OutOfOffice => {
@@ -1570,6 +1578,7 @@ fn time_style(category: EventCategory, palette: Palette) -> Style {
     }
 }
 
+#[cfg(test)]
 fn title_style(category: EventCategory, palette: Palette) -> Style {
     match category {
         EventCategory::Holiday => Style::default()
@@ -1582,6 +1591,7 @@ fn title_style(category: EventCategory, palette: Palette) -> Style {
     }
 }
 
+#[cfg(test)]
 fn meta_label(event: &CalendarEvent, show_details: bool, width: usize) -> String {
     if !show_details {
         return String::new();
@@ -1613,6 +1623,7 @@ fn meta_label(event: &CalendarEvent, show_details: bool, width: usize) -> String
     parts.join(" · ")
 }
 
+#[cfg(test)]
 fn fill_more_summary(events: &[CalendarEvent], summary: &mut PlanSummary, today: NaiveDate) {
     let (Some(first_hidden), Some(last_visible)) = (summary.first_hidden, summary.last_visible)
     else {
@@ -1667,6 +1678,8 @@ fn fill_more_summary(events: &[CalendarEvent], summary: &mut PlanSummary, today:
     summary.more_label = Some("later".to_string());
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 fn footer_text(app: &App, width: usize) -> String {
     let mut parts = vec!["q quit".to_string()];
 

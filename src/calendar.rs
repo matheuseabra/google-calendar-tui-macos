@@ -4,6 +4,7 @@ use std::{cmp::Ordering, collections::HashMap, iter::Peekable};
 use chrono::Duration;
 use chrono::{DateTime, Local, NaiveDate};
 
+#[cfg(test)]
 const HOLIDAY_TITLE_TERMS: &[&str] = &[
     "holiday",
     "christmas",
@@ -20,6 +21,7 @@ const HOLIDAY_TITLE_TERMS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(test)]
 pub enum EventCategory {
     Holiday,
     Birthday,
@@ -120,6 +122,7 @@ impl CalendarEvent {
         end.date_naive() > self.start.date_naive()
     }
 
+    #[cfg(test)]
     pub fn category(&self) -> EventCategory {
         if self.is_holiday() {
             EventCategory::Holiday
@@ -140,6 +143,7 @@ impl CalendarEvent {
         }
     }
 
+    #[cfg(test)]
     fn is_holiday(&self) -> bool {
         contains_any(
             &[self.calendar_name.as_str(), self.source.as_str()],
@@ -147,10 +151,12 @@ impl CalendarEvent {
         ) || (self.all_day && contains_any(&[self.title.as_str()], HOLIDAY_TITLE_TERMS))
     }
 
+    #[cfg(test)]
     fn is_birthday(&self) -> bool {
         contains_any(&[self.title.as_str()], &["birthday", "aniversario"])
     }
 
+    #[cfg(test)]
     fn is_out_of_office(&self) -> bool {
         contains_any(
             &[self.title.as_str(), self.calendar_name.as_str()],
@@ -165,6 +171,7 @@ impl CalendarEvent {
         )
     }
 
+    #[cfg(test)]
     fn is_focus_time(&self) -> bool {
         contains_any(
             &[self.title.as_str()],
@@ -172,6 +179,7 @@ impl CalendarEvent {
         )
     }
 
+    #[cfg(test)]
     fn is_travel(&self) -> bool {
         contains_any(
             &[
@@ -271,6 +279,7 @@ fn normalize_text(value: &str) -> String {
     sanitize_display_text(value).to_lowercase()
 }
 
+#[cfg(test)]
 fn contains_any(values: &[&str], terms: &[&str]) -> bool {
     values.iter().any(|value| {
         let normalized = normalize_text(value);
